@@ -6,6 +6,7 @@ name: Deploy SikiSiddhu to Cloudflare Pages
       - main
     paths:
       - 'SikiSiddhu-V2-Public-Guestbook.zip'
+      - 'config.js'
       - '.github/workflows/cloudflare-deploy.yml'
   workflow_dispatch:
 
@@ -21,11 +22,16 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract website ZIP
+      - name: Extract website ZIP and apply live configuration
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -name 'SikiSiddhu-V2-Public-Guestbook.zip' -type f | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
             echo "Website ZIP not found."
+            exit 1
+          fi
+
+          if [ ! -f config.js ]; then
+            echo "Root config.js not found."
             exit 1
           fi
 
@@ -38,7 +44,15 @@ jobs:
             exit 1
           fi
 
-          echo "WEBSITE_DIR=$(dirname "$INDEX_FILE")" >> "$GITHUB_ENV"
+          WEBSITE_DIR=$(dirname "$INDEX_FILE")
+          cp config.js "$WEBSITE_DIR/config.js"
+
+          if grep -q 'YOUR-PROJECT\|YOUR_SUPABASE' "$WEBSITE_DIR/config.js"; then
+            echo "Supabase configuration still contains placeholders."
+            exit 1
+          fi
+
+          echo "WEBSITE_DIR=$WEBSITE_DIR" >> "$GITHUB_ENV"
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
